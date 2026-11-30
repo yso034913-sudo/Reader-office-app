@@ -265,15 +265,22 @@ async function longToPdf(el,ratio){const h2c=await need('h2c'),L=await need('pl'
  cv.width=cv.height=0;return new Blob([await pdf.save()],{type:'application/pdf'})}
 const withZoom=async(el,f)=>{const z=el.style.zoom;el.style.zoom=1;try{return await f()}finally{el.style.zoom=z}};
 // two-finger pinch zoom for any scrollable view: get() = current zoom, set(z) applies it; keeps the point between the fingers in place
-function pinchZoom(host,sc,get,set,lo=.3,hi=4){let pd=0,pz=1,raf=0;
+function pinchZoom(host,sc,get,set,lo=.3,hi=4,soft=false){let pd=0,pz=1,raf=0,an=null,ps=1;
  const D=t=>Math.hypot(t[0].clientX-t[1].clientX,t[0].clientY-t[1].clientY);
  const apply=(nz,cx,cy)=>{nz=Math.max(lo,Math.min(hi,nz));const old=get();if(Math.abs(nz-old)<.002)return;
   const r=sc.getBoundingClientRect(),rtl=getComputedStyle(sc).direction==='rtl',ox=cx-r.left,oy=cy-r.top,
    left=rtl?sc.scrollWidth-sc.clientWidth+sc.scrollLeft:sc.scrollLeft,x=left+ox,y=sc.scrollTop+oy,k=nz/old;
   set(nz);const nl=x*k-ox;sc.scrollLeft=rtl?nl-(sc.scrollWidth-sc.clientWidth):nl;sc.scrollTop=y*k-oy};
- host.addEventListener('touchstart',e=>{if(e.touches.length===2){pd=D(e.touches);pz=get()}},{passive:true});
- host.addEventListener('touchmove',e=>{if(e.touches.length===2&&pd){e.preventDefault();const t=e.touches,cx=(t[0].clientX+t[1].clientX)/2,cy=(t[0].clientY+t[1].clientY)/2,nz=pz*D(t)/pd;cancelAnimationFrame(raf);raf=requestAnimationFrame(()=>apply(nz,cx,cy))}},{passive:false});
- const end=e=>{if(e.touches.length<2)pd=0};host.addEventListener('touchend',end,{passive:true});host.addEventListener('touchcancel',end,{passive:true})}
+ // soft mode (heavy views like Excel): during the gesture only a cheap GPU transform is applied; the real re-render happens once when the fingers lift
+ const inner=()=>host.firstElementChild;
+ const fin=()=>{if(!an)return;const a=an;an=null;host._pn=0;const e=inner();if(e){e.style.transform='';e.style.transformOrigin='';e.style.willChange=''}
+  sc.scrollLeft=a.sl;sc.scrollTop=a.st;apply(pz*ps,a.cx,a.cy)};
+ host.addEventListener('touchstart',e=>{if(e.touches.length===2){pd=D(e.touches);pz=get();ps=1;an=null}},{passive:true});
+ host.addEventListener('touchmove',e=>{if(e.touches.length===2&&pd){e.preventDefault();const t=e.touches,cx=(t[0].clientX+t[1].clientX)/2,cy=(t[0].clientY+t[1].clientY)/2,nz=pz*D(t)/pd;
+  if(soft&&getComputedStyle(sc).direction!=='rtl'){const el=inner();if(!el)return;if(!an){const r=sc.getBoundingClientRect();an={cx,cy,ox:cx-r.left,oy:cy-r.top,sl:sc.scrollLeft,st:sc.scrollTop};el.style.transformOrigin='0 0';el.style.willChange='transform';host._pn=1}
+   cancelAnimationFrame(raf);raf=requestAnimationFrame(()=>{if(!an)return;const q=Math.max(lo,Math.min(hi,nz));ps=q/pz;inner().style.transform='scale('+ps+')';sc.scrollLeft=(an.sl+an.ox)*ps-an.ox;sc.scrollTop=(an.st+an.oy)*ps-an.oy});return}
+  cancelAnimationFrame(raf);raf=requestAnimationFrame(()=>apply(nz,cx,cy))}},{passive:false});
+ const end=e=>{if(e.touches.length<2){cancelAnimationFrame(raf);if(pd)fin();pd=0}};host.addEventListener('touchend',end,{passive:true});host.addEventListener('touchcancel',end,{passive:true})}
 function zoomBtns(getEl){return [{t:'＋',f:()=>{O.z=Math.min(3,O.z*1.2);getEl().style.zoom=O.z},title:'تكبير'},{t:'－',f:()=>{O.z=Math.max(.3,O.z/1.2);getEl().style.zoom=O.z},title:'تصغير'}]}
 
 // ====================== WORD ======================
@@ -527,7 +534,7 @@ async function xlsOpen(){const M=await xlsParse(O.buf.slice(0));
  XS={X:M,cur:0,sel:{r1:0,c1:0,r2:0,c2:0},undo:[],redo:[],clip:null,ext:0};
  for(const sh of M.sheets)await recalc(sh,false);
  const m=$('#ofm');m.className='ofx';m.innerHTML='<div id="xfb"><span id="xad">A1</span><input id="xin" dir="auto" autocomplete="off" enterkeyhint="done"><button id="xok" aria-label="تأكيد">✓</button></div><div id="xg"><div id="xi"></div></div><div id="xtabs"></div>';
- const g=$('#xg');XS.z=1;pinchZoom(g,g,()=>XS.z,z=>{XS.z=z;xrender()},.5,3);g.addEventListener('scroll',()=>{if(XS.raf)return;XS.raf=requestAnimationFrame(()=>{XS.raf=0;const sh=curSh();if((g.scrollTop+g.clientHeight)/(XS.z||1)>HH+(XS.nd||sh.NR)*RH-300&&sh.NR<5000)sh.NR+=50;xrender()})},{passive:true});
+ const g=$('#xg');XS.z=1;pinchZoom(g,g,()=>XS.z,z=>{XS.z=z;xrender()},.5,3,true);g.addEventListener('scroll',()=>{if(XS.raf||g._pn)return;XS.raf=requestAnimationFrame(()=>{XS.raf=0;const sh=curSh();if((g.scrollTop+g.clientHeight)/(XS.z||1)>HH+(XS.nd||sh.NR)*RH-300&&sh.NR<5000)sh.NR+=50;xrender()})},{passive:true});
  g.addEventListener('click',xclick);
  const inp=$('#xin');inp.addEventListener('focus',()=>{XS.edit={r:XS.sel.r1,c:XS.sel.c1,raw:inp.value}});
  inp.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();inp.blur();moveSel(1,0)}});
