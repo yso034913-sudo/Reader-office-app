@@ -50,3 +50,13 @@ pkg=pathlib.Path('android/app/src/main/java/com/readerall/app'); pkg.mkdir(paren
 src=pathlib.Path('native/MainActivity.java')
 (pkg/'MainActivity.java').write_text(src.read_text())
 print('Android intent filters and incoming-file activity installed')
+
+# App version shown in Android settings (keep in sync with package.json)
+import re
+VERSION_NAME, VERSION_CODE = '1.1', 110
+for g in (pathlib.Path('android/app/build.gradle'), pathlib.Path('android/app/build.gradle.kts')):
+  if g.exists():
+    t=g.read_text()
+    t=re.sub(r'versionName\s*=?\s*"[^"]*"', 'versionName "%s"' % VERSION_NAME if g.suffix=='.gradle' else 'versionName = "%s"' % VERSION_NAME, t)
+    t=re.sub(r'versionCode\s*=?\s*\d+', 'versionCode %d' % VERSION_CODE if g.suffix=='.gradle' else 'versionCode = %d' % VERSION_CODE, t)
+    g.write_text(t); print('version set to', VERSION_NAME, 'in', g)

@@ -13,13 +13,19 @@ cpf(){ # cpf <dest-name> <pkg-dir> <find-pattern>...
   for pat in "$@"; do f=$(find "node_modules/$pkg" -type f -name "$pat" 2>/dev/null | head -n1 || true); [ -n "$f" ] && break; done
   if [ -n "$f" ]; then cp "$f" "www/lib/$dest"; echo "lib ok: $dest <- $f"; else echo "::warning::lib missing: $dest ($pkg)"; fi
 }
+# JSZip: docx-preview (Word viewer) and other libs need a global JSZip; without it opening files fails with "reading 'loadAsync'"
+if [ -f node_modules/jszip/dist/jszip.min.js ]; then cp node_modules/jszip/dist/jszip.min.js www/lib/jszip.min.js; echo "lib ok: jszip.min.js <- node_modules"
+elif [ -f vendor/jszip.min.js ]; then cp vendor/jszip.min.js www/lib/jszip.min.js; echo "lib ok: jszip.min.js <- vendor"
+else echo "::error::jszip.min.js missing"; exit 1; fi
 cpf mammoth.browser.min.js mammoth mammoth.browser.min.js
 cpf docx-preview.min.js docx-preview docx-preview.min.js
 for f in node_modules/docx/build/index.umd.js node_modules/docx/dist/index.umd.cjs node_modules/docx/build/index.js; do
   if [ -f "$f" ]; then cp "$f" www/lib/docx.min.js; echo "lib ok: docx.min.js <- $f"; break; fi
 done
 [ -f www/lib/docx.min.js ] || echo "::warning::lib missing: docx.min.js"
-cpf exceljs.min.js exceljs exceljs.min.js
+if [ -f node_modules/exceljs/dist/exceljs.min.js ]; then cp node_modules/exceljs/dist/exceljs.min.js www/lib/exceljs.min.js; echo "lib ok: exceljs.min.js"; else cpf exceljs.min.js exceljs exceljs.min.js; fi
+[ -f www/lib/exceljs.min.js ] || { echo "::error::exceljs.min.js missing (Excel needs it)"; exit 1; }
+[ -f www/lib/docx-preview.min.js ] || { echo "::error::docx-preview.min.js missing (Word viewer needs it)"; exit 1; }
 # SheetJS 0.20.3 comes from package.json (official tarball); a missing copy is fatal because Excel needs it
 cpf xlsx.full.min.js xlsx xlsx.full.min.js
 [ -f www/lib/xlsx.full.min.js ] || { echo "::error::xlsx.full.min.js missing"; exit 1; }
