@@ -75,7 +75,11 @@ function gradCss(pr){const gf=pr&&k1(pr,A,'gradFill');if(!gf)return null;const g
  return 'linear-gradient('+(((ln?(+ln.getAttribute('ang')||0):5400000)/60000)+90)+'deg,'+sx+')'}
 function gradFirst(pr){const gf=pr&&k1(pr,A,'gradFill'),gl=gf&&k1(gf,A,'gsLst'),g=gl&&kids(gl,A,'gs')[0];return g?gcol(g):null}
 function bgGrad(s){for(const d of [s.doc,s.lay,s.mas]){const b=d&&all(d,P,'bg')[0],pr=b&&k1(b,P,'bgPr');if(pr){if(clr(pr))return null;const g=gradCss(pr);if(g)return g}}return null}
-const bgc=s=>{for(const d of [s.doc,s.lay,s.mas]){const b=d&&all(d,P,'bg')[0],pr=b&&k1(b,P,'bgPr'),c=pr&&(clr(pr)||gradFirst(pr));if(c)return c}return '#ffffff'};
+// لون احتياطي للخلفية لما تكون صورة (أو مش متحمّلة): لو أغلب ألوان النص فاتحة نستخدم لون غامق عشان النص ميختفيش
+function bgFb(s){let n=0,t=0;try{for(const r of all(s.doc,A,'rPr')){const c=clr(r);if(c&&c[0]=='#'){n++;t+=lum(c)}}}catch(e){}return n&&t/n>.7?'#1e293b':'#ffffff'}
+const bgc=s=>{for(const d of [s.doc,s.lay,s.mas]){const b=d&&all(d,P,'bg')[0];if(!b)continue;const pr=k1(b,P,'bgPr'),rf=k1(b,P,'bgRef');
+ let c=pr?(clr(pr)||gradFirst(pr)):(rf&&rf.firstElementChild?colOf(rf.firstElementChild):null);
+ if(!c&&pr&&k1(pr,A,'blipFill'))c=bgFb(s);if(c)return c}return '#ffffff'};
 const hex=c=>{const m=/rgba?\((\d+),\s*(\d+),\s*(\d+)/.exec(c);return m?[m[1],m[2],m[3]].map(v=>(+v).toString(16).padStart(2,'0')).join(''):/^#[0-9a-f]{6}$/i.test(c)?c.slice(1):null};
 
 // ---------- painting ----------
@@ -83,7 +87,11 @@ const PEND=new Set();
 function imgUrl(s,rid){const p=imgUrl0(s,rid);PEND.add(p);const d=()=>PEND.delete(p);p.then(d,d);return p}
 async function imgUrl0(s,rid){const r=all(s.rel,PR,'Relationship').find(x=>x.getAttribute('Id')==rid);if(!r)return null;const p=norm(s.path,r.getAttribute('Target'));
  if(S.blobs[p])return S.blobs[p];const d=S.put.get(p)||await X.zipRead(S.z,p);if(!d)return null;
- const m={png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',gif:'image/gif',svg:'image/svg+xml',webp:'image/webp',bmp:'image/bmp'}[p.split('.').pop().toLowerCase()]||'image/png';
+ const u8=d instanceof Uint8Array?d:new Uint8Array(d),b4=(i)=>u8[i];
+ // نتعرف على نوع الصورة من محتواها مش من الامتداد؛ EMF/WMF/TIFF المتصفح مبيعرضهاش فنرجع null بدل أيقونة الصورة المكسورة
+ let m=b4(0)==0x89&&b4(1)==0x50?'image/png':b4(0)==0xFF&&b4(1)==0xD8?'image/jpeg':b4(0)==0x47&&b4(1)==0x49?'image/gif':b4(0)==0x42&&b4(1)==0x4D?'image/bmp':b4(0)==0x52&&b4(8)==0x57&&b4(9)==0x45?'image/webp':null;
+ if(!m){const h=new TextDecoder().decode(u8.slice(0,256));if(/<svg/i.test(h))m='image/svg+xml'}
+ if(!m)return null;
  return S.blobs[p]=URL.createObjectURL(new Blob([d],{type:m}))}
 const dc=(df,dark)=>{const c=df.c||'#111111';return dark&&c=='#111111'?'#ffffff':c};
 const afs=e=>{const tb=k1(e,P,'txBody'),bp=tb&&k1(tb,A,'bodyPr'),n=bp&&k1(bp,A,'normAutofit'),v=n&&+n.getAttribute('fontScale');return v>0?v/1e5:1};
