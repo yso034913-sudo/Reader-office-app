@@ -395,7 +395,7 @@ const stats=()=>{const t=(ed.innerText||'').trim(),words=t? t.split(/\s+/).lengt
   {t:'• قائمة',f:ex('insertUnorderedList')},{t:'1. قائمة',f:ex('insertOrderedList')},
   sel(['عنوان 1','عنوان 2','عنوان 3','عنوان 4','فقرة','اقتباس'],'النمط',v=>{restore();document.execCommand('formatBlock',false,{'عنوان 1':'H1','عنوان 2':'H2','عنوان 3':'H3','عنوان 4':'H4','فقرة':'P','اقتباس':'BLOCKQUOTE'}[v]);wPush();markDirty()}),'|متقدم',
   {t:'x²',title:'مرتفع',f:ex('superscript')},{t:'x₂',title:'منخفض',f:ex('subscript')},{t:'مسافة بادئة +',f:ex('indent')},{t:'مسافة بادئة −',f:ex('outdent')},{t:'مسح التنسيق',f:ex('removeFormat')},
-  '#إدراج','|إدراج',...wp.items.table,...wp.items.image,{t:'📅 تاريخ',f:insertDate},{t:'📑 فهرس تلقائي',f:insertTOC},{t:'🎙 إملاء صوتي',f:async()=>{
+  '|إدراج',...wp.items.table,...wp.items.image,{t:'📅 تاريخ',f:insertDate},{t:'📑 فهرس تلقائي',f:insertTOC},{t:'🎙 إملاء صوتي',f:async()=>{
    const put=t=>{restore();document.execCommand('insertText',false,t+' ');wPush();markDirty()};
    if(window.raNativeDictate){restore();try{const t=await window.raNativeDictate('ar-EG');if(t)put(t);else toast('ما اتسمعش كلام، جرّب تاني')}catch(e){toast('تعذر الإملاء الصوتي: '+((e&&e.message)||'راجع إذن الميكروفون من إعدادات التطبيق'))}return}
    const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR){toast('الإملاء الصوتي غير مدعوم على هذا الجهاز أو المتصفح');return}
@@ -403,8 +403,8 @@ const stats=()=>{const t=(ed.innerText||'').trim(),words=t? t.split(/\s+/).lengt
    rec.onresult=e=>{const t=e.results&&e.results[0]&&e.results[0][0]&&e.results[0][0].transcript;if(t)put(t)};
    rec.onerror=e=>{const m={'not-allowed':'الميكروفون مش مسموح — فعّل إذنه من إعدادات الموقع أو التطبيق','service-not-allowed':'خدمة التعرف على الصوت مش متاحة على الجهاز ده','network':'الإملاء الصوتي محتاج إنترنت','no-speech':'ما اتسمعش كلام، جرّب تاني','audio-capture':'مفيش ميكروفون متاح على الجهاز','language-not-supported':'اللغة العربية مش مدعومة في خدمة الصوت'}[e.error];toast(m||'تعذر الإملاء الصوتي: '+(e.error||'حاول مرة أخرى'))};
    try{rec.start()}catch(e){toast('تعذر تشغيل الإملاء الصوتي')}}},
-  '#الصفحة','|الصفحة',...wp.items.page,
-  '#أدوات','|أدوات',{t:'بحث/استبدال',f:replaceText},{t:'١٢٣ أرقام',title:'تحويل الأرقام عربي/إنجليزي',f:convDigits},{t:'🔢 إحصاء',f:stats},'#ملف','|ملف',{t:'💾 حفظ',f:save},{t:'⬇ DOCX',f:async()=>{await save(1)}},{t:'↶ تراجع',f:wUndo},{t:'↷ إعادة',f:wRedo},'|تصدير',{t:'⬇ PDF',f:pdf},{t:'🖨 طباعة',f:printOffice},{t:'🔐 نسخة مشفرة',f:encryptedExport}]);
+  '|الصفحة',...wp.items.page,
+  '|أدوات',{t:'بحث/استبدال',f:replaceText},{t:'١٢٣ أرقام',title:'تحويل الأرقام عربي/إنجليزي',f:convDigits},{t:'🔢 إحصاء',f:stats},'|ملف',{t:'💾 حفظ',f:save},{t:'⬇ DOCX',f:async()=>{await save(1)}},{t:'↶ تراجع',f:wUndo},{t:'↷ إعادة',f:wRedo},'|تصدير',{t:'⬇ PDF',f:pdf},{t:'🖨 طباعة',f:printOffice},{t:'🔐 نسخة مشفرة',f:encryptedExport}]);
  async function save(dlOnly){try{busy(true,'جاري الحفظ…');const dx=await need('dx');const blob=await htmlToDocx(dx,ed,{live:1}),buf=await blob.arrayBuffer();await saveBuf(buf);busy(false);
   if(dlOnly===1){let out=buf;const sc=raFontScan(ed);
    if(sc.hits.length&&await raYN('المستند فيه خطوط ممكن مش تكون موجودة على جهاز اللي هيفتح الملف: '+sc.names.slice(0,5).join('، ')+(sc.names.length>5?'…':'')+'\nلو مش موجودة، Word هيعرض خط تاني وشكل المستند ممكن يتغير.\nأستبدلها في الملف المُنزَّل بس بـ Traditional Arabic (للخطوط النسخ) أو Arial؟ المستند جوه التطبيق مش هيتغير.','استبدال','سيبها زي ما هي')){
@@ -783,13 +783,13 @@ function xbar(){
   '#الرئيسية','|الخط',{t:'<b>B</b>',f:()=>tog('b')},{t:'<i>I</i>',f:()=>tog('i')},{t:'<u>U</u>',f:()=>tog('u')},{t:'S̶',f:()=>tog('st'),title:'يتوسطه خط'},xcol('A لون','c'),xcol('🎨 خلفية','bg'),
   '|المحاذاة',{t:'⬅',f:()=>setS('al','left')},{t:'↔',f:()=>setS('al','center')},{t:'➡',f:()=>setS('al','right')},{t:'⏎ التفاف',f:()=>tog('w')},
   '|التنسيق',{t:'▦ حدود',f:()=>tog('bd')},{el:nf},{t:'🎨 شرطي',f:xcf},
-  '#خلايا','|الخلايا',{t:'⬚ نطاق',f:b=>{XS.ext=!XS.ext;b.classList.toggle('on',XS.ext)}},{t:'⊞ دمج',f:()=>merge()},{t:'⊟ فك',f:()=>merge(1)},
+  '|الخلايا',{t:'⬚ نطاق',f:b=>{XS.ext=!XS.ext;b.classList.toggle('on',XS.ext)}},{t:'⊞ دمج',f:()=>merge()},{t:'⊟ فك',f:()=>merge(1)},
   '|تحرير',{t:'نسخ',f:()=>copy()},{t:'قص',f:()=>copy(1)},{t:'لصق',f:paste},{t:'⬇ تعبئة',f:()=>fill('d')},{t:'➡ تعبئة',f:()=>fill('r')},{t:'مسح المحتوى',f:xclear},
   '|صفوف وأعمدة',{t:'＋صف',f:()=>struct('r',rng().r1,1,0)},{t:'－صف',f:()=>{const q=rng();struct('r',q.r1,q.r2-q.r1+1,1)}},{t:'＋عمود',f:()=>struct('c',rng().c1,1,0)},{t:'－عمود',f:()=>{const q=rng();struct('c',q.c1,q.c2-q.c1+1,1)}},{t:'↔＋',f:()=>colw(16)},{t:'↔－',f:()=>colw(-16)},
-  '#بيانات','|الورقة',{t:'نسخ الشيت',f:xduplicateSheet},{t:'⇄ اتجاه الشيت',f:xrtl},{t:'❄ تجميد',f:xfreeze},
+  '|الورقة',{t:'نسخ الشيت',f:xduplicateSheet},{t:'⇄ اتجاه الشيت',f:xrtl},{t:'❄ تجميد',f:xfreeze},
   '|بيانات',{t:'ƒx دوال',f:xformula},{t:'١٢٣ أرقام',f:xdigits},{t:'تاريخ اليوم',f:xinsertDate},{t:'بحث/استبدال',f:xfindreplace},
   '|ترتيب وفلتر',{t:'A→Z',f:()=>sortCol(1)},{t:'Z→A',f:()=>sortCol(0)},{t:'🔽 فلتر',f:xfilter},{t:'✖ فلتر',f:xfilterClear},
-  '#ملف','|ملف',{t:'💾 حفظ',f:xsave},{t:'⬇ XLSX',f:()=>xsave(1)},{t:'↶ تراجع',f:undo},{t:'↷ إعادة',f:redo},'|تصدير',{t:'⬇ PDF',f:xpdf},{t:'🖨 طباعة',f:printOffice},{t:'🔐 نسخة مشفرة',f:encryptedExport}])}
+  '|ملف',{t:'💾 حفظ',f:xsave},{t:'⬇ XLSX',f:()=>xsave(1)},{t:'↶ تراجع',f:undo},{t:'↷ إعادة',f:redo},'|تصدير',{t:'⬇ PDF',f:xpdf},{t:'🖨 طباعة',f:printOffice},{t:'🔐 نسخة مشفرة',f:encryptedExport}])}
 async function xsave(dlOnly){try{busy(true,'جاري الحفظ…');if(document.activeElement===$('#xin'))$('#xin').blur();const buf=await xlsBuild(XS.X);await saveBuf(buf);busy(false);if(dlOnly===1)dl(new Blob([buf],{type:MIME.xls}),O.d.n+'.xlsx');else toast('اتحفظ ✅')}catch(e){fail('فشل الحفظ',e)}}
 async function xpdf(){try{busy(true,'جاري تحويل PDF…');const sh=curSh();let R=0,C=0;for(const k in sh.cells){const [r,c]=k.split(',').map(Number);R=Math.max(R,r);C=Math.max(C,c)}
  const cov={},mg={};for(const m of sh.merges){mg[K(m[0],m[1])]=m;for(let r=m[0];r<=m[2];r++)for(let c=m[1];c<=m[3];c++)if(r!==m[0]||c!==m[1])cov[K(r,c)]=1}

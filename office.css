@@ -378,3 +378,5 @@ body.ra-print .wpbr{page-break-after:always;border:0;height:0;margin:0;overflow:
 .ofmm button:last-child{border-bottom:0}
 .ofmm button.on{color:var(--acc);font-weight:700}
 .ofmm button:active{background:var(--bar)}
+
+.pe-ro .pe-s{touch-action:pan-x pan-y;cursor:auto}
