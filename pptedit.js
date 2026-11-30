@@ -340,7 +340,8 @@ function thumbs(){S.th.innerHTML='';S.slides.forEach((s,i)=>{const d=E('div','pe
    if(!drag.saved){snap();drag.saved=true}S.th.insertBefore(d,before);S.slides=[...S.th.children].map(el=>el._slide);S.cur=S.slides.indexOf(drag.current);[...S.th.children].forEach((el,j)=>{el.querySelector('b').textContent=j+1;el.classList.toggle('on',el._slide===drag.current)});moved=true;
   };
   const finish=e=>{const drag=S.drag;if(!drag||drag.el!==d||e.pointerId!==drag.pointer)return;d.classList.remove('dragging');S.drag=null;if(moved){S.st=1;X.O().dirty=1;thumbs();draw()}};grip.onpointerup=finish;grip.onpointercancel=finish;S.th.append(d)});
- S.slides.forEach((s,i)=>thumb(i));const c=S.th.children[S.cur];c&&c.scrollIntoView({inline:'center',block:'nearest'});S.trs&&(S.trs.value=getTr(cur()))}
+ S._tio&&S._tio.disconnect();const lz=typeof IntersectionObserver!=='undefined',io=S._tio=lz?new IntersectionObserver(es=>{for(const e of es)if(e.isIntersecting){const st=e.target,i=S.slides.indexOf(st.parentNode&&st.parentNode._slide);io.unobserve(st);if(i>=0)thumb(i)}},{root:S.th,rootMargin:'0px 240px'}):null; // المصغّرات بتترسم وهي ظاهرة بس
+ [...S.th.children].forEach((d,i)=>{const st=d.querySelector('.pe-stage');if(io){st.style.width='96px';st.style.height=S.H*96/S.W+'px';io.observe(st)}else thumb(i)});const c=S.th.children[S.cur];c&&c.scrollIntoView({inline:'center',block:'nearest'});S.trs&&(S.trs.value=getTr(cur()))}
 function go(i){commit();S.cur=i;S.sel=null;draw();[...S.th.children].forEach((d,j)=>d.classList.toggle('on',j==i));S.th.children[i].scrollIntoView({inline:'center',block:'nearest'});S.trs.value=getTr(cur())}
 function select(e){if(S.sel!==e)S.sub=null;S.sel=e;for(const d of S.stage.children){d.classList.toggle('sel',!!e&&d._e===e);const h=d.querySelector(':scope>.pe-h');h&&h.remove();if(e&&d._e===e)d.append(E('i','pe-h'))}}
 function startEdit(d){const t=d.querySelector('.pe-t');if(!t)return false;t.contentEditable='true';d.classList.add('ed');S.setTab&&S.setTab('txt');S.ed={e:d._e,el:t,h:t.innerHTML};t.focus();return true}
@@ -1271,7 +1272,13 @@ async function autosave(force){const s=S;if(!s)return;if(s.sp)await s.sp;if(S!==
 // عرض للقراءة فقط بنفس محرك الرسم بتاع المحرر (خلفيات متدرجة/صور/جداول/مخططات) — بيرجّع عناصر الشرايح أو null لو مش متاح
 window.pptRender=async(host,W)=>{if(S&&!S.view)return null;const s=await load();S=s;s.view=1;s.stage=document.createElement('div');
  const k=W/s.W,els=[];
- for(const sl of s.slides){const st=E('div','pe-stage pe-ro');st.style.cssText='position:relative;flex:none;overflow:hidden;box-shadow:none;margin:0;user-select:text';host.append(st);paint(sl,st,k,0);els.push(st)}
+ // رسم كسول: بنرسم بس الشرايح القريبة من الشاشة، والبعيدة بتتفضّى (بيخفف التعليق في الملفات التقيلة)
+ const Hh=s.H*k,ovOf=st=>[...st.children].find(c=>c.classList&&c.classList.contains('mpl-ov')),
+  drawOne=st=>{if(st._on||S!==s)return;const ov=ovOf(st);paint(st._sl,st,k,0);if(ov)st.append(ov);st._on=1},
+  freeOne=st=>{if(!st._on)return;const ov=ovOf(st);st.innerHTML='';if(ov)st.append(ov);st._on=0},
+  io=typeof IntersectionObserver!=='undefined'?new IntersectionObserver(es=>{for(const e of es)e.isIntersecting?drawOne(e.target):freeOne(e.target)},{root:host.parentNode,rootMargin:'80% 0px'}):null;
+ for(const sl of s.slides){const st=E('div','pe-stage pe-ro');st.style.cssText='position:relative;flex:none;overflow:hidden;box-shadow:none;margin:0;user-select:text;width:'+W+'px;height:'+Hh+'px';st._sl=sl;host.append(st);els.push(st);io?io.observe(st):drawOne(st)}
+ host._all=()=>els.forEach(drawOne); // للطباعة: لازم كل الشرايح تترسم
  return els};
 window.pptPlay=async()=>{if(S&&!S.view)return;try{X.busy(true,'جاري تجهيز العرض…');const s=await load();s.stage=document.createElement('div');S=s;X.busy(false);
  play(0,()=>{if(S===s){Object.values(s.blobs).forEach(u=>URL.revokeObjectURL(u));S=null}})}catch(e){S=null;X.fail('تعذر تشغيل العرض',e)}};

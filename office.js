@@ -40,7 +40,7 @@ const baseName=n=>n.replace(/\.(docx|xlsx|xls|csv|pptx)$/i,'');
 const MIME={doc:'application/vnd.openxmlformats-officedocument.wordprocessingml.document',xls:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',ppt:'application/vnd.openxmlformats-officedocument.presentationml.presentation'};
 const EXT={doc:'.docx',xls:'.xlsx',ppt:'.pptx'};
 function dl(blob,name){const a=E('a'),u=URL.createObjectURL(blob);a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),60000)}
-const printOffice=()=>{document.body.classList.add('ra-print');window.print();setTimeout(()=>document.body.classList.remove('ra-print'),1200)};
+const printOffice=()=>{try{O&&O.w&&O.w._all&&O.w._all()}catch(e){}document.body.classList.add('ra-print');window.print();setTimeout(()=>document.body.classList.remove('ra-print'),1200)};
 async function encryptedExport(){
  const pass=await raAsk('اختار كلمة مرور لتشفير نسخة الملف (8 أحرف على الأقل):');if(pass===null)return;if(pass.length<8)return alert('كلمة المرور لازم تكون 8 أحرف على الأقل');
  try{busy(true,'جاري التشفير…');const salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12)),mat=await crypto.subtle.importKey('raw',new TextEncoder().encode(pass),'PBKDF2',false,['deriveKey']);
@@ -66,11 +66,26 @@ const sec=E('section');sec.id='of';sec.hidden=true;
 sec.innerHTML='<div id="oft"><button id="ofb" aria-label="رجوع">←</button><b id="oftt"></b></div><div id="ofbar"></div><div id="ofm"></div>';
 document.body.append(sec);
 let O=null;
-function setBar(items){const b=$('#ofbar');b.innerHTML='';b.hidden=!items.length;let row=b;
- for(const it of items){if(it==='|'){row=b;b.append(E('i','sep'));continue}
- if(typeof it==='string'&&it[0]==='|'){const g=E('div','ofg'),r=E('div','ofr');g.append(r,E('small','ofl',it.slice(1)));b.append(g);row=r;continue}
- if(it.el){row.append(it.el);continue}
- const x=E('button',it.on?'on':'',it.t);if(it.title)x.setAttribute('aria-label',it.title);x.addEventListener('mousedown',e=>e.preventDefault());x.onclick=()=>it.f(x);row.append(x)}}
+let barClose=null;
+function setBar(items){const b=$('#ofbar');barClose&&barClose();b.innerHTML='';b.hidden=!items.length;
+ const render=(list,box)=>{let row=box;
+  for(const it of list){if(it==='|'){row=box;box.append(E('i','sep'));continue}
+  if(typeof it==='string'&&it[0]==='|'){const g=E('div','ofg'),r=E('div','ofr');g.append(r,E('small','ofl',it.slice(1)));box.append(g);row=r;continue}
+  if(it.el){row.append(it.el);continue}
+  const x=E('button',it.on?'on':'',it.t);if(it.title)x.setAttribute('aria-label',it.title);x.addEventListener('mousedown',e=>e.preventDefault());x.onclick=()=>it.f(x);row.append(x)}};
+ // '#اسم' بيبدأ قسم: كل قسم بيتفتح من قايمة منسدلة (زي PowerPoint) والعناصر اللي قبل أول قسم بتفضل ظاهرة دايمًا
+ const hs=items.findIndex(it=>typeof it==='string'&&it[0]==='#');
+ if(hs<0){render(items,b);return}
+ const secs=[];for(const it of items.slice(hs)){if(typeof it==='string'&&it[0]==='#')secs.push({n:it.slice(1),l:[]});else secs[secs.length-1].l.push(it)}
+ const boxes=secs.map(x=>{const c=E('div','ofsec');c.hidden=true;render(x.l,c);return c});
+ const mb=E('button','ofmn');mb.type='button';mb.setAttribute('aria-label','قائمة الأقسام');mb.addEventListener('mousedown',e=>e.preventDefault());
+ const show=k=>{if(O)O.sec=secs[k].n;boxes.forEach((c,q)=>c.hidden=q!==k);mb.innerHTML='<span>'+secs[k].n+'</span><i>▾</i>'};
+ let pop=null;const out=e=>{if(pop&&!pop.contains(e.target)&&!mb.contains(e.target))cl()},cl=()=>{if(pop){pop.remove();pop=null;document.removeEventListener('pointerdown',out,true)}};barClose=cl;
+ mb.onclick=()=>{if(pop)return cl();const r=mb.getBoundingClientRect(),cur=O&&O.sec;pop=E('div','ofmm');pop.style.top=(r.bottom+4)+'px';pop.style.left=Math.max(6,Math.min(r.left,innerWidth-186))+'px';
+  secs.forEach((x,k)=>{const q=E('button',x.n===cur?'on':'',x.n);q.type='button';q.addEventListener('mousedown',e=>e.preventDefault());q.onclick=()=>{cl();show(k)};pop.append(q)});
+  document.body.append(pop);document.addEventListener('pointerdown',out,true)};
+ b.append(mb);render(items.slice(0,hs),b);b.append(E('i','sep'),...boxes);
+ show(Math.max(0,secs.findIndex(x=>x.n===(O&&O.sec))))}
 async function back(){if(!O)return;if(O.dirty&&O.autosave){try{await O.autosave(1)}catch(e){}}if(O&&O.dirty&&!await raConfirm('في تعديلات مش محفوظة. تخرج من غير حفظ؟'))return;close()}
 function close(){if(O&&O.cleanup)O.cleanup();sec.hidden=true;O=null;$('#ofm').innerHTML='';$('#ofm').className='';$('#home').hidden=false;home()}
 $('#ofb').onclick=back;
@@ -301,7 +316,7 @@ const stats=()=>{const t=(ed.innerText||'').trim(),words=t? t.split(/\s+/).lengt
  const insertDate=()=>{restore();document.execCommand('insertText',false,new Date().toLocaleDateString('ar-EG'));O.dirty=1};
  setBar([
   '|ملف',{t:'💾',title:'حفظ',f:save},{t:'⬇ DOCX',f:async()=>{await save(1)}},'|تراجع',
-  {t:'↶',f:ex('undo'),title:'تراجع'},{t:'↷',f:ex('redo'),title:'إعادة'},'|تنسيق النص',
+  {t:'↶',f:ex('undo'),title:'تراجع'},{t:'↷',f:ex('redo'),title:'إعادة'},'#الرئيسية','|تنسيق النص',
   {t:'<b>B</b>',f:ex('bold')},{t:'<i>I</i>',f:ex('italic')},{t:'<u>U</u>',f:ex('underline')},{t:'<s>S</s>',f:ex('strikeThrough')},'|الخط والحجم',
   {el:fontBtn},
   sel(SIZES,'الحجم',v=>{restore();document.execCommand('fontSize',false,'7');ed.querySelectorAll('font[size="7"]').forEach(f=>{f.removeAttribute('size');f.style.fontSize=v+'pt'});O.dirty=1}),
@@ -312,7 +327,7 @@ const stats=()=>{const t=(ed.innerText||'').trim(),words=t? t.split(/\s+/).lengt
   {t:'• قائمة',f:ex('insertUnorderedList')},{t:'1. قائمة',f:ex('insertOrderedList')},
   sel(['عنوان 1','عنوان 2','عنوان 3','عنوان 4','فقرة','اقتباس'],'النمط',v=>{restore();document.execCommand('formatBlock',false,{'عنوان 1':'H1','عنوان 2':'H2','عنوان 3':'H3','عنوان 4':'H4','فقرة':'P','اقتباس':'BLOCKQUOTE'}[v]);O.dirty=1}),'|متقدم',
   {t:'x²',title:'مرتفع',f:ex('superscript')},{t:'x₂',title:'منخفض',f:ex('subscript')},{t:'مسافة بادئة +',f:ex('indent')},{t:'مسافة بادئة −',f:ex('outdent')},{t:'مسح التنسيق',f:ex('removeFormat')},
-  '|إدراج',...wp.items.table,...wp.items.image,{t:'📅 تاريخ',f:insertDate},{t:'📑 فهرس تلقائي',f:insertTOC},{t:'🎙 إملاء صوتي',f:async()=>{
+  '#إدراج','|إدراج',...wp.items.table,...wp.items.image,{t:'📅 تاريخ',f:insertDate},{t:'📑 فهرس تلقائي',f:insertTOC},{t:'🎙 إملاء صوتي',f:async()=>{
    const put=t=>{restore();document.execCommand('insertText',false,t+' ');O.dirty=1};
    if(window.raNativeDictate){restore();try{const t=await window.raNativeDictate('ar-EG');if(t)put(t);else toast('ما اتسمعش كلام، جرّب تاني')}catch(e){toast('تعذر الإملاء الصوتي: '+((e&&e.message)||'راجع إذن الميكروفون من إعدادات التطبيق'))}return}
    const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR){toast('الإملاء الصوتي غير مدعوم على هذا الجهاز أو المتصفح');return}
@@ -320,7 +335,7 @@ const stats=()=>{const t=(ed.innerText||'').trim(),words=t? t.split(/\s+/).lengt
    rec.onresult=e=>{const t=e.results&&e.results[0]&&e.results[0][0]&&e.results[0][0].transcript;if(t)put(t)};
    rec.onerror=e=>{const m={'not-allowed':'الميكروفون مش مسموح — فعّل إذنه من إعدادات الموقع أو التطبيق','service-not-allowed':'خدمة التعرف على الصوت مش متاحة على الجهاز ده','network':'الإملاء الصوتي محتاج إنترنت','no-speech':'ما اتسمعش كلام، جرّب تاني','audio-capture':'مفيش ميكروفون متاح على الجهاز','language-not-supported':'اللغة العربية مش مدعومة في خدمة الصوت'}[e.error];toast(m||'تعذر الإملاء الصوتي: '+(e.error||'حاول مرة أخرى'))};
    try{rec.start()}catch(e){toast('تعذر تشغيل الإملاء الصوتي')}}},
-  '|الصفحة',...wp.items.page,'|أدوات',{t:'بحث/استبدال',f:replaceText},{t:'١٢٣ أرقام',title:'تحويل الأرقام عربي/إنجليزي',f:convDigits},{t:'🔢 إحصاء',f:stats},'|تصدير',{t:'⬇ PDF',f:pdf},{t:'🖨 طباعة',f:printOffice},{t:'🔐 نسخة مشفرة',f:encryptedExport}]);
+  '#الصفحة','|الصفحة',...wp.items.page,'#أدوات','|أدوات',{t:'بحث/استبدال',f:replaceText},{t:'١٢٣ أرقام',title:'تحويل الأرقام عربي/إنجليزي',f:convDigits},{t:'🔢 إحصاء',f:stats},'|تصدير',{t:'⬇ PDF',f:pdf},{t:'🖨 طباعة',f:printOffice},{t:'🔐 نسخة مشفرة',f:encryptedExport}]);
  async function save(dlOnly){try{busy(true,'جاري الحفظ…');const dx=await need('dx');const blob=await htmlToDocx(dx,ed,{live:1}),buf=await blob.arrayBuffer();await saveBuf(buf);busy(false);
   if(dlOnly===1){let out=buf;const sc=raFontScan(ed);
    if(sc.hits.length&&await raYN('المستند فيه خطوط ممكن مش تكون موجودة على جهاز اللي هيفتح الملف: '+sc.names.slice(0,5).join('، ')+(sc.names.length>5?'…':'')+'\nلو مش موجودة، Word هيعرض خط تاني وشكل المستند ممكن يتغير.\nأستبدلها في الملف المُنزَّل بس بـ Traditional Arabic (للخطوط النسخ) أو Arial؟ المستند جوه التطبيق مش هيتغير.','استبدال','سيبها زي ما هي')){
@@ -685,16 +700,16 @@ function xbar(){
  const xcol=(ph,key)=>colorBtn({label:ph,title:key==='bg'?'لون الخلفية':'لون الخط',init:key==='bg'?'#FFFF00':'#FF0000',onPick:c=>setS(key,c)});
  setBar(['|ملف',{t:'💾',title:'حفظ',f:xsave},{t:'⬇ XLSX',f:()=>xsave(1)},
   '|تراجع',{t:'↶',f:undo,title:'تراجع'},{t:'↷',f:redo,title:'إعادة'},
-  '|الخط',{t:'<b>B</b>',f:()=>tog('b')},{t:'<i>I</i>',f:()=>tog('i')},{t:'<u>U</u>',f:()=>tog('u')},{t:'S̶',f:()=>tog('st'),title:'يتوسطه خط'},xcol('A لون','c'),xcol('🎨 خلفية','bg'),
+  '#الرئيسية','|الخط',{t:'<b>B</b>',f:()=>tog('b')},{t:'<i>I</i>',f:()=>tog('i')},{t:'<u>U</u>',f:()=>tog('u')},{t:'S̶',f:()=>tog('st'),title:'يتوسطه خط'},xcol('A لون','c'),xcol('🎨 خلفية','bg'),
   '|المحاذاة',{t:'⬅',f:()=>setS('al','left')},{t:'↔',f:()=>setS('al','center')},{t:'➡',f:()=>setS('al','right')},{t:'⏎ التفاف',f:()=>tog('w')},
   '|التنسيق',{t:'▦ حدود',f:()=>tog('bd')},{el:nf},{t:'🎨 شرطي',f:xcf},
-  '|الخلايا',{t:'⬚ نطاق',f:b=>{XS.ext=!XS.ext;b.classList.toggle('on',XS.ext)}},{t:'⊞ دمج',f:()=>merge()},{t:'⊟ فك',f:()=>merge(1)},
+  '#خلايا','|الخلايا',{t:'⬚ نطاق',f:b=>{XS.ext=!XS.ext;b.classList.toggle('on',XS.ext)}},{t:'⊞ دمج',f:()=>merge()},{t:'⊟ فك',f:()=>merge(1)},
   '|تحرير',{t:'نسخ',f:()=>copy()},{t:'قص',f:()=>copy(1)},{t:'لصق',f:paste},{t:'⬇ تعبئة',f:()=>fill('d')},{t:'➡ تعبئة',f:()=>fill('r')},{t:'مسح المحتوى',f:xclear},
   '|صفوف وأعمدة',{t:'＋صف',f:()=>struct('r',rng().r1,1,0)},{t:'－صف',f:()=>{const q=rng();struct('r',q.r1,q.r2-q.r1+1,1)}},{t:'＋عمود',f:()=>struct('c',rng().c1,1,0)},{t:'－عمود',f:()=>{const q=rng();struct('c',q.c1,q.c2-q.c1+1,1)}},{t:'↔＋',f:()=>colw(16)},{t:'↔－',f:()=>colw(-16)},
-  '|الورقة',{t:'نسخ الشيت',f:xduplicateSheet},{t:'⇄ اتجاه الشيت',f:xrtl},{t:'❄ تجميد',f:xfreeze},
+  '#بيانات','|الورقة',{t:'نسخ الشيت',f:xduplicateSheet},{t:'⇄ اتجاه الشيت',f:xrtl},{t:'❄ تجميد',f:xfreeze},
   '|بيانات',{t:'ƒx دوال',f:xformula},{t:'١٢٣ أرقام',f:xdigits},{t:'تاريخ اليوم',f:xinsertDate},{t:'بحث/استبدال',f:xfindreplace},
   '|ترتيب وفلتر',{t:'A→Z',f:()=>sortCol(1)},{t:'Z→A',f:()=>sortCol(0)},{t:'🔽 فلتر',f:xfilter},{t:'✖ فلتر',f:xfilterClear},
-  '|تصدير',{t:'🖨 طباعة',f:printOffice},{t:'🔐 نسخة مشفرة',f:encryptedExport}])}
+  '#تصدير','|تصدير',{t:'🖨 طباعة',f:printOffice},{t:'🔐 نسخة مشفرة',f:encryptedExport}])}
 async function xsave(dlOnly){try{busy(true,'جاري الحفظ…');if(document.activeElement===$('#xin'))$('#xin').blur();const buf=await xlsBuild(XS.X);await saveBuf(buf);busy(false);if(dlOnly===1)dl(new Blob([buf],{type:MIME.xls}),O.d.n+'.xlsx');else toast('اتحفظ ✅')}catch(e){fail('فشل الحفظ',e)}}
 async function xpdf(){try{busy(true,'جاري تحويل PDF…');const sh=curSh();let R=0,C=0;for(const k in sh.cells){const [r,c]=k.split(',').map(Number);R=Math.max(R,r);C=Math.max(C,c)}
  const cov={},mg={};for(const m of sh.merges){mg[K(m[0],m[1])]=m;for(let r=m[0];r<=m[2];r++)for(let c=m[1];c<=m[3];c++)if(r!==m[0]||c!==m[1])cov[K(r,c)]=1}

@@ -360,3 +360,14 @@ body.ra-print .wpbr{page-break-after:always;border:0;height:0;margin:0;overflow:
 .wpzm button{border:0;background:transparent;color:var(--fg,#fff);font:600 18px/1 Tahoma,Arial,sans-serif;min-width:38px;height:36px;border-radius:999px;cursor:pointer}
 .wpzm button.pct{font-size:12px;min-width:50px}
 #oed td,#oed th{padding:2px 7px}
+
+/* قايمة الأقسام في Word/Excel (زي PowerPoint) */
+#ofbar .ofsec{display:flex;align-items:center;gap:4px;flex:none;align-self:stretch}
+#ofbar .ofsec[hidden]{display:none}
+#ofbar .ofmn{display:inline-flex;align-items:center;gap:6px;background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600;min-width:96px;justify-content:center}
+#ofbar .ofmn i{font-style:normal;font-size:12px}
+.ofmm{position:fixed;z-index:400;min-width:170px;background:var(--card);color:var(--fg);border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 28px #0005;overflow:hidden}
+.ofmm button{display:block;width:100%;text-align:start;border:0;border-bottom:1px solid var(--line);background:none;color:var(--fg);font-size:16px;padding:0 16px;height:46px;font-family:inherit}
+.ofmm button:last-child{border-bottom:0}
+.ofmm button.on{color:var(--acc);font-weight:700}
+.ofmm button:active{background:var(--bar)}
