@@ -930,11 +930,16 @@ async function pptMediaSetup(w,slideEls){
  O.cleanup=()=>{mpClose();MP.z=null;MP.items=[];MP.cv.clear();MP.autoPromise=null;MP.doc=null};
  return['|',{t:'🎬 الوسائط ('+sc.items.length+')',f:mpList}]}
 
-async function pptView(){const pv=await need('pp');$('#ofm').className='ofscroll';$('#ofm').innerHTML='<div class="ofw ppt"></div>';const w=$('#ofm').firstChild;
+async function pptView(){$('#ofm').className='ofscroll';$('#ofm').innerHTML='<div class="ofw ppt"></div>';const w=$('#ofm').firstChild;
  let ar=16/9;try{const x=await zipText(O.buf,'ppt/presentation.xml'),m=/<p:sldSz[^>]*\bcx="(\d+)"[^>]*\bcy="(\d+)"/.exec(x);if(m)ar=+m[1]/+m[2]}catch(e){}
  const W=Math.max(300,$('#ofm').clientWidth),H=Math.round(W/ar);
- const p=pv.init(w,{width:W,height:H});await p.preview(O.buf.slice(0));O.w=w;
- const slides=()=>{let s=[...w.querySelectorAll('.pptx-preview-slide-wrapper')];if(!s.length)s=[...w.querySelectorAll('[class*="slide-wrapper"]')];return s};
+ // 1) محرك الرسم بتاع التطبيق نفسه (بيدعم الخلفيات والتدرجات وصور EMF/SVG والثيمات أحسن من pptx-preview)
+ let els=null;
+ try{if(window.pptRender)els=await window.pptRender(w,W)}catch(e){console.warn('pptRender failed, falling back to pptx-preview',e);w.innerHTML='';els=null}
+ // 2) لو فشل لأي سبب نرجع للمكتبة القديمة
+ if(!els||!els.length){const pv=await need('pp');w.innerHTML='';const p=pv.init(w,{width:W,height:H});await p.preview(O.buf.slice(0))}
+ O.w=w;
+ const slides=()=>{if(els&&els.length)return els;let s=[...w.querySelectorAll('.pptx-preview-slide-wrapper')];if(!s.length)s=[...w.querySelectorAll('[class*="slide-wrapper"]')];return s};
  const mbtn=await pptMediaSetup(w,slides);
  setBar([{t:'▶ تشغيل',f:()=>window.pptPlay&&window.pptPlay()},{t:'✏️ تعديل',f:()=>window.pptEdit&&window.pptEdit()},{t:'⬇ PPTX',f:()=>dl(new Blob([O.buf],{type:MIME.ppt}),O.d.n+'.pptx')},{t:'🖨 طباعة',f:printOffice},{t:'🔐 نسخة مشفرة',f:encryptedExport},'|',...zoomBtns(()=>w),...mbtn]);pinchZoom(w,$('#ofm'),()=>O.z,z=>{O.z=z;w.style.zoom=z})}
 
