@@ -319,3 +319,15 @@ body.reduce-motion *,body.reduce-motion *:before,body.reduce-motion *:after{anim
 .storage-meter{height:8px;background:var(--card);border-radius:20px;overflow:hidden}
 .storage-meter span{display:block;height:100%;width:0;background:var(--acc);border-radius:20px;transition:width .25s}
 @media(max-width:380px){.settings-file-row{flex-wrap:wrap}.settings-file-row>div{flex-basis:100%}}
+
+/* ---------- v1.1 home layout: clear hierarchy (open > new/scan > files) ---------- */
+.tp[data-tab="ppt"],.tp[data-tab="doc"],.tp[data-tab="xls"]{padding:12px;margin:0 0 14px;border:1px solid var(--line);border-radius:16px;background:var(--bar)}
+.tp[data-tab] .big{margin:0}
+.tp[data-tab] .trow{margin:8px 0 0}
+.tp .scanbtn{margin-top:0!important;background:var(--card)!important;color:var(--fg)!important;border:1px solid var(--acc)!important}
+.tp .scanhelp{margin:8px 2px 0;font-size:11px;line-height:1.5}
+.lh{font-size:15px;font-weight:700;margin:6px 2px 8px;color:var(--fg2)}
+#ls,#so{margin-top:0}
+.setting-row .version-tag{font-weight:700;color:var(--fg2);white-space:nowrap}
+.tp[data-tab="doc"] .trow{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+.tp[data-tab="doc"] .trow .btn{min-height:52px;font-size:13px;line-height:1.35}

@@ -7,6 +7,7 @@ window.raKind=d=>KIND[d.k]||'ملف';
 
 // ---------- lazy library loader (local lib/ first, CDN fallback) ----------
 const LIB={
+ zip:{f:'jszip.min.js',c:'https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js',g:'JSZip'},
  mammoth:{f:'mammoth.browser.min.js',c:'https://cdn.jsdelivr.net/npm/mammoth@1.8.0/mammoth.browser.min.js',g:'mammoth'},
  dp:{f:'docx-preview.min.js',c:'https://cdn.jsdelivr.net/npm/docx-preview@0.3.2/dist/docx-preview.min.js',g:'docx'},
  dx:{f:'docx.min.js',c:'https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.js',g:'docx'},
@@ -20,7 +21,12 @@ const LIB={
 };
 const G={};let LQ=Promise.resolve();
 const scr=src=>new Promise((ok,no)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=()=>{s.remove();no(new Error('load '+src))};document.head.append(s)});
-function need(k){const p=LQ.then(async()=>{if(G[k])return G[k];const L=LIB[k];try{window[L.g]=undefined}catch(e){}
+async function ensureZip(){if(window.JSZip&&typeof window.JSZip.loadAsync==='function')return;
+ try{await scr('lib/jszip.min.js')}catch(e){try{await scr(LIB.zip.c)}catch(e2){}}
+ if(!window.JSZip||typeof window.JSZip.loadAsync!=='function')throw new Error('مكتبة JSZip ما اتحمّلتش — لازم ملف lib/jszip.min.js يكون موجود جنب التطبيق')}
+function need(k){const p=LQ.then(async()=>{if(G[k])return G[k];const L=LIB[k];
+ if(k!=='zip')await ensureZip(); // docx-preview / docx / exceljs / pptx-preview all expect a global JSZip
+ try{if(k!=='zip')window[L.g]=undefined}catch(e){}
  try{await scr('lib/'+L.f)}catch(e){await scr(L.c)}
  if(!window[L.g]){try{await scr(L.c)}catch(e){}}
  G[k]=window[L.g];if(!G[k])throw new Error('المكتبة '+k+' ما اتحمّلتش — اتأكد من الإنترنت أو إن مجلد lib موجود جنب التطبيق');return G[k]});
@@ -60,9 +66,11 @@ const sec=E('section');sec.id='of';sec.hidden=true;
 sec.innerHTML='<div id="oft"><button id="ofb" aria-label="رجوع">←</button><b id="oftt"></b></div><div id="ofbar"></div><div id="ofm"></div>';
 document.body.append(sec);
 let O=null;
-function setBar(items){const b=$('#ofbar');b.innerHTML='';b.hidden=!items.length;for(const it of items){if(it==='|'){b.append(E('i','sep'));continue}
- if(it.el){b.append(it.el);continue}
- const x=E('button',it.on?'on':'',it.t);if(it.title)x.setAttribute('aria-label',it.title);x.addEventListener('mousedown',e=>e.preventDefault());x.onclick=()=>it.f(x);b.append(x)}}
+function setBar(items){const b=$('#ofbar');b.innerHTML='';b.hidden=!items.length;let row=b;
+ for(const it of items){if(it==='|'){row=b;b.append(E('i','sep'));continue}
+ if(typeof it==='string'&&it[0]==='|'){const g=E('div','ofg'),r=E('div','ofr');g.append(r,E('small','ofl',it.slice(1)));b.append(g);row=r;continue}
+ if(it.el){row.append(it.el);continue}
+ const x=E('button',it.on?'on':'',it.t);if(it.title)x.setAttribute('aria-label',it.title);x.addEventListener('mousedown',e=>e.preventDefault());x.onclick=()=>it.f(x);row.append(x)}}
 async function back(){if(!O)return;if(O.dirty&&O.autosave){try{await O.autosave(1)}catch(e){}}if(O&&O.dirty&&!await raConfirm('في تعديلات مش محفوظة. تخرج من غير حفظ؟'))return;close()}
 function close(){if(O&&O.cleanup)O.cleanup();sec.hidden=true;O=null;$('#ofm').innerHTML='';$('#ofm').className='';$('#home').hidden=false;home()}
 $('#ofb').onclick=back;
@@ -292,27 +300,27 @@ const stats=()=>{const t=(ed.innerText||'').trim(),words=t? t.split(/\s+/).lengt
  const insertTOC=()=>{const hs=[...ed.querySelectorAll('h1,h2,h3')].map(h=>({tag:h.tagName,text:(h.innerText||'').trim()})).filter(x=>x.text);if(!hs.length){toast('استخدم أنماط عنوان 1 أو 2 أو 3 أولاً');return}const html='<div data-reader-toc="1"><h2>جدول المحتويات</h2><ol>'+hs.map(x=>'<li style="margin-right:'+((+x.tag.slice(1)-1)*18)+'px">'+esc(x.text)+'</li>').join('')+'</ol></div><p><br></p>';restore();document.execCommand('insertHTML',false,html);O.dirty=1;toast('تم إدراج جدول المحتويات؛ حدّثه بإعادة إدراجه بعد تعديل العناوين')};
  const insertDate=()=>{restore();document.execCommand('insertText',false,new Date().toLocaleDateString('ar-EG'));O.dirty=1};
  setBar([
-  {t:'💾',title:'حفظ',f:save},{t:'⬇ DOCX',f:async()=>{await save(1)}},'|',
-  {t:'↶',f:ex('undo'),title:'تراجع'},{t:'↷',f:ex('redo'),title:'إعادة'},'|',
-  {t:'<b>B</b>',f:ex('bold')},{t:'<i>I</i>',f:ex('italic')},{t:'<u>U</u>',f:ex('underline')},{t:'<s>S</s>',f:ex('strikeThrough')},'|',
+  '|ملف',{t:'💾',title:'حفظ',f:save},{t:'⬇ DOCX',f:async()=>{await save(1)}},'|تراجع',
+  {t:'↶',f:ex('undo'),title:'تراجع'},{t:'↷',f:ex('redo'),title:'إعادة'},'|تنسيق النص',
+  {t:'<b>B</b>',f:ex('bold')},{t:'<i>I</i>',f:ex('italic')},{t:'<u>U</u>',f:ex('underline')},{t:'<s>S</s>',f:ex('strikeThrough')},'|الخط والحجم',
   {el:fontBtn},
   sel(SIZES,'الحجم',v=>{restore();document.execCommand('fontSize',false,'7');ed.querySelectorAll('font[size="7"]').forEach(f=>{f.removeAttribute('size');f.style.fontSize=v+'pt'});O.dirty=1}),
   (()=>{const n=E('input');n.type='number';n.min=1;n.max=999;n.step=1;n.inputMode='numeric';n.placeholder='حجم';n.title='حجم الخط بالرقم (pt)';n.style.cssText='flex:none;width:64px;padding:6px 6px;font-size:14px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--fg);text-align:center';const ap=()=>{const v=+n.value;if(!(v>0))return;restore();document.execCommand('fontSize',false,'7');ed.querySelectorAll('font[size="7"]').forEach(f=>{f.removeAttribute('size');f.style.fontSize=Math.min(999,v)+'pt'});O.dirty=1};n.onchange=ap;n.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();ap()}};return {el:n}})(),
-  col('A لون','foreColor'),col('🖍 تظليل','hiliteColor'),colorBtn({label:'▦ لون الخلية',title:'لون الخلية الحالية',init:'#FFF2CC',onPick:c=>{restore();const n=getSelection().anchorNode,el=n&&(n.nodeType===1?n:n.parentElement),td=el&&el.closest&&el.closest('td,th');if(!td||!ed.contains(td)){alert('اضغط جوه خلية في الجدول الأول.');return}td.style.background=c;O.dirty=1}}),'|',
+  '|الألوان',col('A لون','foreColor'),col('🖍 تظليل','hiliteColor'),colorBtn({label:'▦ لون الخلية',title:'لون الخلية الحالية',init:'#FFF2CC',onPick:c=>{restore();const n=getSelection().anchorNode,el=n&&(n.nodeType===1?n:n.parentElement),td=el&&el.closest&&el.closest('td,th');if(!td||!ed.contains(td)){alert('اضغط جوه خلية في الجدول الأول.');return}td.style.background=c;O.dirty=1}}),'|المحاذاة',
   {t:'⬅',f:ex('justifyLeft'),title:'يسار'},{t:'↔',f:ex('justifyCenter'),title:'وسط'},{t:'➡',f:ex('justifyRight'),title:'يمين'},{t:'☰',f:ex('justifyFull'),title:'ضبط'},
-  ...wp.items.dir,'|',
+  '|الاتجاه',...wp.items.dir,'|القوائم والأنماط',
   {t:'• قائمة',f:ex('insertUnorderedList')},{t:'1. قائمة',f:ex('insertOrderedList')},
-  sel(['عنوان 1','عنوان 2','عنوان 3','عنوان 4','فقرة','اقتباس'],'النمط',v=>{restore();document.execCommand('formatBlock',false,{'عنوان 1':'H1','عنوان 2':'H2','عنوان 3':'H3','عنوان 4':'H4','فقرة':'P','اقتباس':'BLOCKQUOTE'}[v]);O.dirty=1}),'|',
+  sel(['عنوان 1','عنوان 2','عنوان 3','عنوان 4','فقرة','اقتباس'],'النمط',v=>{restore();document.execCommand('formatBlock',false,{'عنوان 1':'H1','عنوان 2':'H2','عنوان 3':'H3','عنوان 4':'H4','فقرة':'P','اقتباس':'BLOCKQUOTE'}[v]);O.dirty=1}),'|متقدم',
   {t:'x²',title:'مرتفع',f:ex('superscript')},{t:'x₂',title:'منخفض',f:ex('subscript')},{t:'مسافة بادئة +',f:ex('indent')},{t:'مسافة بادئة −',f:ex('outdent')},{t:'مسح التنسيق',f:ex('removeFormat')},
-  ...wp.items.table,...wp.items.image,{t:'🎙 إملاء صوتي',f:async()=>{
+  '|إدراج',...wp.items.table,...wp.items.image,{t:'📅 تاريخ',f:insertDate},{t:'📑 فهرس تلقائي',f:insertTOC},{t:'🎙 إملاء صوتي',f:async()=>{
    const put=t=>{restore();document.execCommand('insertText',false,t+' ');O.dirty=1};
    if(window.raNativeDictate){restore();try{const t=await window.raNativeDictate('ar-EG');if(t)put(t);else toast('ما اتسمعش كلام، جرّب تاني')}catch(e){toast('تعذر الإملاء الصوتي: '+((e&&e.message)||'راجع إذن الميكروفون من إعدادات التطبيق'))}return}
    const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR){toast('الإملاء الصوتي غير مدعوم على هذا الجهاز أو المتصفح');return}
    const rec=new SR();rec.lang='ar-EG';rec.interimResults=false;rec.maxAlternatives=1;restore();toast('اتكلم الآن…');
    rec.onresult=e=>{const t=e.results&&e.results[0]&&e.results[0][0]&&e.results[0][0].transcript;if(t)put(t)};
    rec.onerror=e=>{const m={'not-allowed':'الميكروفون مش مسموح — فعّل إذنه من إعدادات الموقع أو التطبيق','service-not-allowed':'خدمة التعرف على الصوت مش متاحة على الجهاز ده','network':'الإملاء الصوتي محتاج إنترنت','no-speech':'ما اتسمعش كلام، جرّب تاني','audio-capture':'مفيش ميكروفون متاح على الجهاز','language-not-supported':'اللغة العربية مش مدعومة في خدمة الصوت'}[e.error];toast(m||'تعذر الإملاء الصوتي: '+(e.error||'حاول مرة أخرى'))};
-   try{rec.start()}catch(e){toast('تعذر تشغيل الإملاء الصوتي')}}},'|',
-  ...wp.items.page,{t:'📑 فهرس تلقائي',f:insertTOC},{t:'📅 تاريخ',f:insertDate},{t:'بحث/استبدال',f:replaceText},{t:'١٢٣ أرقام',title:'تحويل الأرقام عربي/إنجليزي',f:convDigits},{t:'🔢 إحصاء',f:stats},{t:'⬇ PDF',f:pdf},{t:'🖨 طباعة',f:printOffice},{t:'🔐 نسخة مشفرة',f:encryptedExport}]);
+   try{rec.start()}catch(e){toast('تعذر تشغيل الإملاء الصوتي')}}},
+  '|الصفحة',...wp.items.page,'|أدوات',{t:'بحث/استبدال',f:replaceText},{t:'١٢٣ أرقام',title:'تحويل الأرقام عربي/إنجليزي',f:convDigits},{t:'🔢 إحصاء',f:stats},'|تصدير',{t:'⬇ PDF',f:pdf},{t:'🖨 طباعة',f:printOffice},{t:'🔐 نسخة مشفرة',f:encryptedExport}]);
  async function save(dlOnly){try{busy(true,'جاري الحفظ…');const dx=await need('dx');const blob=await htmlToDocx(dx,ed,{live:1}),buf=await blob.arrayBuffer();await saveBuf(buf);busy(false);
   if(dlOnly===1){let out=buf;const sc=raFontScan(ed);
    if(sc.hits.length&&await raYN('المستند فيه خطوط ممكن مش تكون موجودة على جهاز اللي هيفتح الملف: '+sc.names.slice(0,5).join('، ')+(sc.names.length>5?'…':'')+'\nلو مش موجودة، Word هيعرض خط تاني وشكل المستند ممكن يتغير.\nأستبدلها في الملف المُنزَّل بس بـ Traditional Arabic (للخطوط النسخ) أو Arial؟ المستند جوه التطبيق مش هيتغير.','استبدال','سيبها زي ما هي')){
@@ -675,15 +683,18 @@ function xbar(){
  const nfs={'عام':'General','رقم 0.00':'0.00','1,234':'#,##0','1,234.00':'#,##0.00','نسبة %':'0.00%','تاريخ':'yyyy-mm-dd','dd/mm/yyyy':'dd/mm/yyyy','نص':'@','عملة $':'"$"#,##0.00'};
  const nf=E('select');nf.innerHTML='<option value="">التنسيق</option>'+Object.keys(nfs).map(k=>'<option>'+k+'</option>').join('');nf.onchange=()=>{if(nf.value){const v=nfs[nf.value];setS('nf',v==='General'?null:v);nf.value=''}};
  const xcol=(ph,key)=>colorBtn({label:ph,title:key==='bg'?'لون الخلفية':'لون الخط',init:key==='bg'?'#FFFF00':'#FF0000',onPick:c=>setS(key,c)});
- setBar([{t:'💾',title:'حفظ',f:xsave},{t:'⬇ XLSX',f:()=>xsave(1)},'|',
-  {t:'↶',f:undo,title:'تراجع'},{t:'↷',f:redo,title:'إعادة'},'|',
-  {t:'ƒx دوال',f:xformula},{t:'١٢٣ أرقام',f:xdigits},{t:'بحث/استبدال',f:xfindreplace},{t:'تاريخ اليوم',f:xinsertDate},{t:'مسح المحتوى',f:xclear},'|',
-  {t:'<b>B</b>',f:()=>tog('b')},{t:'<i>I</i>',f:()=>tog('i')},{t:'<u>U</u>',f:()=>tog('u')},{t:'S̶',f:()=>tog('st'),title:'يتوسطه خط'},xcol('A لون','c'),xcol('🎨 خلفية','bg'),
-  {t:'⬅',f:()=>setS('al','left')},{t:'↔',f:()=>setS('al','center')},{t:'➡',f:()=>setS('al','right')},{t:'⏎ التفاف',f:()=>tog('w')},{t:'▦ حدود',f:()=>tog('bd')},{el:nf},'|',
-  {t:'⬚ نطاق',f:b=>{XS.ext=!XS.ext;b.classList.toggle('on',XS.ext)}},{t:'⊞ دمج',f:()=>merge()},{t:'⊟ فك',f:()=>merge(1)},'|',
-  {t:'نسخ',f:()=>copy()},{t:'قص',f:()=>copy(1)},{t:'لصق',f:paste},{t:'⬇ تعبئة',f:()=>fill('d')},{t:'➡ تعبئة',f:()=>fill('r')},'|',
-  {t:'نسخ الشيت',f:xduplicateSheet},{t:'＋صف',f:()=>struct('r',rng().r1,1,0)},{t:'＋عمود',f:()=>struct('c',rng().c1,1,0)},{t:'－صف',f:()=>{const q=rng();struct('r',q.r1,q.r2-q.r1+1,1)}},{t:'－عمود',f:()=>{const q=rng();struct('c',q.c1,q.c2-q.c1+1,1)}},'|',
-  {t:'↔＋',f:()=>colw(16)},{t:'↔－',f:()=>colw(-16)},{t:'A→Z',f:()=>sortCol(1)},{t:'Z→A',f:()=>sortCol(0)},{t:'⇄ اتجاه الشيت',f:xrtl},{t:'❄ تجميد',f:xfreeze},{t:'🔽 فلتر',f:xfilter},{t:'✖ فلتر',f:xfilterClear},{t:'🎨 شرطي',f:xcf},{t:'🖨 طباعة',f:printOffice},{t:'🔐 نسخة مشفرة',f:encryptedExport}])}
+ setBar(['|ملف',{t:'💾',title:'حفظ',f:xsave},{t:'⬇ XLSX',f:()=>xsave(1)},
+  '|تراجع',{t:'↶',f:undo,title:'تراجع'},{t:'↷',f:redo,title:'إعادة'},
+  '|الخط',{t:'<b>B</b>',f:()=>tog('b')},{t:'<i>I</i>',f:()=>tog('i')},{t:'<u>U</u>',f:()=>tog('u')},{t:'S̶',f:()=>tog('st'),title:'يتوسطه خط'},xcol('A لون','c'),xcol('🎨 خلفية','bg'),
+  '|المحاذاة',{t:'⬅',f:()=>setS('al','left')},{t:'↔',f:()=>setS('al','center')},{t:'➡',f:()=>setS('al','right')},{t:'⏎ التفاف',f:()=>tog('w')},
+  '|التنسيق',{t:'▦ حدود',f:()=>tog('bd')},{el:nf},{t:'🎨 شرطي',f:xcf},
+  '|الخلايا',{t:'⬚ نطاق',f:b=>{XS.ext=!XS.ext;b.classList.toggle('on',XS.ext)}},{t:'⊞ دمج',f:()=>merge()},{t:'⊟ فك',f:()=>merge(1)},
+  '|تحرير',{t:'نسخ',f:()=>copy()},{t:'قص',f:()=>copy(1)},{t:'لصق',f:paste},{t:'⬇ تعبئة',f:()=>fill('d')},{t:'➡ تعبئة',f:()=>fill('r')},{t:'مسح المحتوى',f:xclear},
+  '|صفوف وأعمدة',{t:'＋صف',f:()=>struct('r',rng().r1,1,0)},{t:'－صف',f:()=>{const q=rng();struct('r',q.r1,q.r2-q.r1+1,1)}},{t:'＋عمود',f:()=>struct('c',rng().c1,1,0)},{t:'－عمود',f:()=>{const q=rng();struct('c',q.c1,q.c2-q.c1+1,1)}},{t:'↔＋',f:()=>colw(16)},{t:'↔－',f:()=>colw(-16)},
+  '|الورقة',{t:'نسخ الشيت',f:xduplicateSheet},{t:'⇄ اتجاه الشيت',f:xrtl},{t:'❄ تجميد',f:xfreeze},
+  '|بيانات',{t:'ƒx دوال',f:xformula},{t:'١٢٣ أرقام',f:xdigits},{t:'تاريخ اليوم',f:xinsertDate},{t:'بحث/استبدال',f:xfindreplace},
+  '|ترتيب وفلتر',{t:'A→Z',f:()=>sortCol(1)},{t:'Z→A',f:()=>sortCol(0)},{t:'🔽 فلتر',f:xfilter},{t:'✖ فلتر',f:xfilterClear},
+  '|تصدير',{t:'🖨 طباعة',f:printOffice},{t:'🔐 نسخة مشفرة',f:encryptedExport}])}
 async function xsave(dlOnly){try{busy(true,'جاري الحفظ…');if(document.activeElement===$('#xin'))$('#xin').blur();const buf=await xlsBuild(XS.X);await saveBuf(buf);busy(false);if(dlOnly===1)dl(new Blob([buf],{type:MIME.xls}),O.d.n+'.xlsx');else toast('اتحفظ ✅')}catch(e){fail('فشل الحفظ',e)}}
 async function xpdf(){try{busy(true,'جاري تحويل PDF…');const sh=curSh();let R=0,C=0;for(const k in sh.cells){const [r,c]=k.split(',').map(Number);R=Math.max(R,r);C=Math.max(C,c)}
  const cov={},mg={};for(const m of sh.merges){mg[K(m[0],m[1])]=m;for(let r=m[0];r<=m[2];r++)for(let c=m[1];c<=m[3];c++)if(r!==m[0]||c!==m[1])cov[K(r,c)]=1}
