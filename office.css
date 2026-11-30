@@ -4,6 +4,13 @@
 #oft{display:flex;align-items:center;gap:8px;padding:calc(4px + env(safe-area-inset-top)) 8px 4px;background:var(--bar)}
 #oft b{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #oft button{padding:6px 12px;font-size:18px}
+#ofsb{display:flex;align-items:center;gap:4px;padding:6px;background:var(--bar);border-top:1px solid var(--line);direction:rtl}
+#ofsi{flex:1}
+#ofsb button{padding:7px 10px}
+#ofcnt{font-size:13px;color:var(--fg2);min-width:34px;text-align:center}
+.ofhl{background:#f2c14e99;color:#000;border-radius:2px}
+.ofhl.cur{background:#ff8a2a;color:#fff;outline:2px solid #ff8a2a}
+#ofm.xview #xfb{display:none}
 #ofbar{display:flex;gap:4px;overflow-x:auto;padding:5px 6px;background:var(--bar);align-items:center;border-top:1px solid var(--line);scrollbar-width:none}
 #ofbar button,#ofbar select,#ofbar .ofcol{flex:none;padding:6px 10px;font-size:14px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--fg);font-family:inherit;white-space:nowrap}
 #ofbar .on{background:var(--acc);border-color:var(--acc);color:#fff}

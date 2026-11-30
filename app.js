@@ -19,9 +19,11 @@ const S={t:'pen',lp:'pen',c:'#1e40af',w:3,z:1,fit:1,sh:'line',und:[],red:[],pg:[
 const NV=()=>S.t==='hand'||S.t==='th',PENT=['pen','hl','lz','er'];
 // ---------- home ----------
 const SZ=()=>{try{return JSON.parse(localStorage.getItem('rasz')||'{}')}catch(e){return{}}},
-SO=()=>{try{return localStorage.getItem('raso')||'u'}catch(e){return'u'}},
+SO=()=>{try{const v=localStorage.getItem('raso');return ['col','az','za','u'].includes(v)?v:v==='n'?'az':'u'}catch(e){return'u'}},
 fmt=n=>n<1048576?Math.max(1,Math.round(n/1024))+' KB':(n/1048576).toFixed(1)+' MB',
-raSort0=(x,y)=>{const o=SO(),z=SZ();return o==='n'?String(x.n).localeCompare(String(y.n),'ar'):o==='sz'?(z[y.id]||0)-(z[x.id]||0):y.u-x.u};
+raSort0=(x,y)=>{const o=SO(),cmp=String(x.n).localeCompare(String(y.n),'ar',{sensitivity:'base',numeric:true});
+ if(o==='col'){const cx=x.col|0,cy=y.col|0;if(cx&&cy)return cx-cy||cmp;if(cx||cy)return cx?-1:1;return cmp}
+ return o==='az'?cmp:o==='za'?-cmp:y.u-x.u};
 const raSort=(x,y)=>(y.pin?1:0)-(x.pin?1:0)||raSort0(x,y),RACOL=['','#ef4444','#f59e0b','#22c55e','#3b82f6','#a855f7'];
 const TABK={ppt:['ppt'],doc:['doc'],xls:['xls'],settings:[]},TABM={ppt:'لسه مفيش عروض PowerPoint. افتح ملف .pptx.',doc:'لسه مفيش مستندات Word. افتح ملف .docx أو اعمل مستند جديد.',xls:'لسه مفيش جداول Excel. افتح ملف أو اعمل جدول جديد.',settings:''};
 let TAB=(()=>{try{const t=localStorage.getItem('ratab');return TABK[t]?t:'ppt'}catch(e){return'ppt'}})();
@@ -351,5 +353,10 @@ let tmI=0;$('#m-tm').onclick=()=>{$('#mm').hidden=true;const t=$('#tmr');if(tmI)
  tmI=setInterval(()=>{const s=Math.max(0,Math.round((end-Date.now())/1000));t.textContent='⏱ '+String(s/60|0).padStart(2,'0')+':'+String(s%60).padStart(2,'0');if(!s){clearInterval(tmI);tmI=0;t.hidden=true;navigator.vibrate&&navigator.vibrate([300,100,300]);alert('خلصت 25 دقيقة. خد استراحة 5 دقايق')}},500)};
 $('#tmr').onclick=()=>$('#m-tm').click();
 
-function lib(l,a){if(!$('#ls')){const lh=E('h2','lh','📁 ملفاتك');l.before(lh);const i=E('input');i.id='ls';i.type='search';i.placeholder='🔍 ابحث في ملفاتك';i.oninput=home;l.before(i);const so=E('select');so.id='so';[['u','الأحدث'],['n','الاسم'],['sz','الحجم']].forEach(([v,t])=>{const o=E('option');o.value=v;o.textContent=t;so.append(o)});so.value=SO();so.onchange=()=>{try{localStorage.setItem('raso',so.value)}catch(e){}home()};i.after(so);const t=E('div');t.id='tgs';l.before(t)}
+function lib(l,a){if(!$('#ls')){const lh=E('h2','lh','📁 ملفاتك');l.before(lh);const i=E('input');i.id='ls';i.type='search';i.placeholder='🔍 ابحث في ملفاتك';i.oninput=home;l.before(i);
+ const MODES=[['col','🎨 اللون'],['az','🔤 أ ← ي'],['za','🔤 ي ← أ'],['u','🕒 الأحدث']];
+ const so=E('button');so.id='so';so.type='button';so.style.padding='9px 4px';so.style.fontSize='13px';so.style.whiteSpace='nowrap';
+ const paintSo=()=>{const m=MODES.find(x=>x[0]===SO())||MODES[3];so.textContent=m[1];so.title='تغيير ترتيب الملفات'};paintSo();
+ so.onclick=()=>{const idx=MODES.findIndex(x=>x[0]===SO()),nxt=MODES[(idx+1)%MODES.length][0];try{localStorage.setItem('raso',nxt)}catch(e){}paintSo();home()};
+ i.after(so);const t=E('div');t.id='tgs';l.before(t)}
  const t=$('#tgs');t.innerHTML='';[...new Set(a.map(d=>d.tag).filter(Boolean))].forEach(x=>{const b=E('button','chip'+(S.tg===x?' on':''));b.textContent='📁 '+x;b.onclick=()=>{S.tg=S.tg===x?'':x;home()};t.append(b)})}

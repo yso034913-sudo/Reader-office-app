@@ -93,7 +93,7 @@ function mount(ctx){
  O.wordPage=normPage(O.wordPage);O.wordHF=Object.assign(defHF(),O.wordHF||{});
  if(!O.wordDir)O.wordDir=ctx.newDoc?lsGet('ra_wdir','auto'):'auto';
  const range=()=>ctx.range&&ctx.range(),elOf=n=>n&&(n.nodeType===1?n:n.parentElement);
- const dirty=()=>{O.dirty=1};
+ const dirty=()=>{O.dirty=1;clearTimeout(O._ast);O._ast=setTimeout(()=>{if(O&&O.dirty&&O.autosave)O.autosave()},1500)};
  // ---- header / footer bands ----
  const mk=(cls,ph)=>{const b=E('div','wpband '+cls),t=E('textarea','wpta'),n=E('div','wppn');t.rows=1;t.placeholder=ph;t.dir='auto';t.spellcheck=true;b.append(t,n);return {b,t,n}};
  const H=mk('wphd','✎ الرأس — اكتب هنا (بيظهر أعلى كل صفحة)'),F=mk('wpft','✎ التذييل — اكتب هنا (بيظهر أسفل كل صفحة)');
